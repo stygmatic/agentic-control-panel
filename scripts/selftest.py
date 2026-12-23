@@ -38,7 +38,7 @@ if name == "claude" and "DIENOCOST" in data:      # killed before reporting a co
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "message": {"id": "m-" + sid, "model": "claude-opus-5-6", "usage": {"output_tokens": 1000}}}) + "\n")
     sys.exit(1)
 if name == "claude":
-    print(json.dumps({"session_id": "sess-123", "total_cost_usd": 0.01, "usage": {"input_tokens": 10, "output_tokens": 5}, "result": f"fake claude OK lines={data.count(chr(10))+1} first={data.splitlines()[0][:40] if data else ''} unicode={'ünï' in data}"}))
+    print(json.dumps({"type": "result", "session_id": "sess-123", "total_cost_usd": 0.01, "usage": {"input_tokens": 10, "output_tokens": 5}, "result": f"fake claude OK lines={data.count(chr(10))+1} first={data.splitlines()[0][:40] if data else ''} unicode={'ünï' in data}"}))
 else:
     print("NEEDS-ME: fake codex has a question" if "NEEDSME" in data else "fake codex finished")
 '''
@@ -54,6 +54,19 @@ def make_fakes(bindir: Path):
             p = bindir / n
             p.write_text(f'#!/bin/sh\nexec "{PY}" "{bindir}/fake_cli.py" {n} "$@"\n', encoding="utf-8")
             p.chmod(0o755)
+
+
+def app_only(d, names):
+    """Copy the app, not your content: real projects, notes and reports are slow to copy and get mixed up with the test's own."""
+    skip = {".jarvis", "__pycache__", "node_modules", ".git", ".obsidian"}
+    rel = Path(d).resolve()
+    if rel == V.resolve():
+        skip |= {n for n in names if re.match(r"\d\d-", n)}
+    elif rel == (V / "projects").resolve():
+        skip |= {n for n in names if n != "_template"}
+    elif rel in [(V / x).resolve() for x in ("outputs", "briefs", "raw", "wiki")]:
+        skip |= set(names)
+    return skip & set(names)
 
 
 def free_port():
@@ -77,7 +90,7 @@ def main():
     proc = None
     try:
         vault = tmp / "jarvis"
-        shutil.copytree(V, vault, ignore=shutil.ignore_patterns(".jarvis", "__pycache__"))
+        shutil.copytree(V, vault, ignore=app_only)
         bindir = tmp / "bin"; make_fakes(bindir)
         env = dict(os.environ); env["PATH"] = str(bindir) + os.pathsep + env.get("PATH", "")
         env["PYTHONIOENCODING"] = "utf-8"; env["JARVIS_NO_LAUNCH"] = "1"
