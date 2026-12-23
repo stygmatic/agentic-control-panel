@@ -1,0 +1,19 @@
+# Private state: tokens, logs, chats, usage, jobs
+.jarvis/
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Your own content stays on your machine
+/projects/*
+!/projects/_template/
+/outputs/*
+/briefs/*
+/raw/*
+/wiki/*
+!/*/.gitkeep
+/[0-9][0-9]-*/
+.obsidian/
+
+__pycache__/
+node_modules/
+.DS_Store

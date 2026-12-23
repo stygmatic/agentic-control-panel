@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Jarvis Claude Sync",
+  "version": "1.0.0",
+  "description": "Each time you open claude.ai, sends new chats to your local Jarvis, which keeps project chats and drops school ones.",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": ["https://claude.ai/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["https://claude.ai/*"], "js": ["content.js"], "run_at": "document_idle" }],
+  "action": { "default_popup": "popup.html", "default_title": "Jarvis Claude Sync" }
+}

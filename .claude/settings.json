@@ -1,0 +1,57 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Write(./**)",
+      "Edit(./**)",
+      "Glob",
+      "Grep",
+      "WebSearch",
+      "WebFetch",
+      "Bash(python scripts/dispatch.py:*)",
+      "Bash(python scripts/dispatch_bg.py:*)",
+      "Bash(py -3 scripts/dispatch.py:*)",
+      "Bash(py -3 scripts/dispatch_bg.py:*)",
+      "Bash(python3 scripts/dispatch.py:*)",
+      "Bash(python3 scripts/dispatch_bg.py:*)",
+      "Bash(git:*)",
+      "Bash(ls:*)"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)",
+      "Read(./.jarvis/token)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/scripts/hook_session.py\" || python3 \"$CLAUDE_PROJECT_DIR/scripts/hook_session.py\" || py -3 \"$CLAUDE_PROJECT_DIR/scripts/hook_session.py\") 2>/dev/null"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/scripts/hook_prompt.py\" || python3 \"$CLAUDE_PROJECT_DIR/scripts/hook_prompt.py\" || py -3 \"$CLAUDE_PROJECT_DIR/scripts/hook_prompt.py\") 2>/dev/null"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(python \"$CLAUDE_PROJECT_DIR/scripts/hook_end.py\" || python3 \"$CLAUDE_PROJECT_DIR/scripts/hook_end.py\" || py -3 \"$CLAUDE_PROJECT_DIR/scripts/hook_end.py\") 2>/dev/null"
+          }
+        ]
+      }
+    ]
+  }
+}

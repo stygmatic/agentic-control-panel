@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="color-scheme" content="dark">
+<title>Jarvis</title>
+<style>
+  :root {
+    --bg:#000; --surface:#1c1c1e; --raised:#2c2c2e; --line:rgba(255,255,255,.12); --text:#f5f5f7; --dim:#98989d; --faint:#636366;
+    --accent:#2997ff; --accent-text:#fff; --ok:#30d158; --warn:#ff9f0a; --bad:#ff453a; --chip:rgba(255,255,255,.1); --glass:rgba(28,28,30,.78);
+    --shadow:0 8px 30px rgba(0,0,0,.6); --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace; --dockh:150px;
+  }
+  * { box-sizing:border-box; }
+  html { color-scheme: dark; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 var(--font); -webkit-font-smoothing:antialiased; }
+  button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+  button:focus-visible, textarea:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  [hidden] { display:none !important; }
+  .muted { color:var(--dim); } .faint { color:var(--faint); }
+
+  /* top bar */
+  #bar { position:sticky; top:0; z-index:20; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; padding:10px 24px; background:var(--glass); backdrop-filter:saturate(180%) blur(20px); -webkit-backdrop-filter:saturate(180%) blur(20px); border-bottom:1px solid var(--line); }
+  #brand { font-weight:600; font-size:17px; letter-spacing:-.02em; display:flex; align-items:center; gap:10px; }
+  #dot { width:8px; height:8px; border-radius:50%; background:var(--bad); }
+  #dot.on { background:var(--ok); } #dot.busy { background:var(--accent); animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  nav.tabs { display:flex; gap:2px; background:var(--chip); border-radius:999px; padding:3px; }
+  nav.tabs button { padding:5px 15px; border-radius:999px; font-size:13.5px; color:var(--dim); font-weight:500; white-space:nowrap; }
+  nav.tabs button.on { background:var(--raised); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.14); }
+  .badge { display:inline-block; min-width:17px; padding:0 5px; margin-left:6px; border-radius:9px; background:var(--accent); color:var(--accent-text); font-size:11px; font-weight:600; text-align:center; line-height:17px; }
+  .badge:empty, .badge[data-n="0"] { display:none; }
+  #modewrap { justify-self:end; }
+  .seg { display:inline-flex; background:var(--chip); border-radius:999px; padding:3px; }
+  .seg button { padding:4px 13px; border-radius:999px; font-size:13px; color:var(--dim); font-weight:500; white-space:nowrap; }
+  .seg button.on { background:var(--raised); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.14); }
+
+  /* pages */
+  .page { max-width:860px; margin:0 auto; padding:36px 24px calc(var(--dockh) + 40px); }
+  .page.wide { max-width:1280px; }
+  .page[hidden] { display:none; }
+  h1.title { margin:0; font-size:34px; line-height:1.1; font-weight:700; letter-spacing:-.03em; }
+  .sub { margin:6px 0 30px; color:var(--dim); font-size:16px; }
+  h2 { margin:34px 0 10px; font-size:19px; font-weight:600; letter-spacing:-.015em; }
+  h2 .count { color:var(--faint); font-weight:500; margin-left:6px; }
+  .headrow { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; }
+
+  .list { background:var(--surface); border-radius:14px; overflow:hidden; }
+  .row { display:flex; align-items:center; gap:12px; padding:12px 16px; min-height:48px; }
+  .row + .row { border-top:1px solid var(--line); }
+  .row.click { cursor:pointer; } .row.click:hover { background:var(--chip); }
+  .row .main { flex:1; min-width:0; } .row .t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .meta { color:var(--dim); font-size:13px; white-space:nowrap; }
+  .sdot { width:9px; height:9px; border-radius:50%; flex:none; background:var(--faint); }
+  .sdot.run { background:var(--accent); animation:pulse 1.4s ease-in-out infinite; } .sdot.done { background:var(--ok); } .sdot.bad { background:var(--bad); } .sdot.queued { background:var(--warn); }
+  .btn { padding:6px 14px; border-radius:999px; background:var(--chip); font-size:13.5px; font-weight:500; }
+  .btn:hover { background:var(--line); } .btn.primary { background:var(--accent); color:var(--accent-text); } .btn.primary:hover { filter:brightness(1.08); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .empty { padding:22px 16px; color:var(--dim); text-align:center; }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:12px; }
+  .card { background:var(--surface); border-radius:16px; padding:16px 18px; text-align:left; display:flex; flex-direction:column; gap:4px; min-height:112px; transition:transform .15s; }
+  .card:hover { transform:translateY(-2px); }
+  .card b { font-size:16px; font-weight:600; letter-spacing:-.01em; } .card .brief { color:var(--dim); font-size:13px; flex:1; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .card .foot { color:var(--faint); font-size:12.5px; }
+
+  .result { background:var(--surface); border-radius:16px; padding:18px 20px; margin-bottom:8px; }
+  .result .rh { display:flex; justify-content:space-between; gap:12px; align-items:baseline; margin-bottom:8px; }
+  .follow { display:flex; gap:8px; margin-top:12px; position:sticky; bottom:0; background:var(--surface); padding:8px 0; z-index:5; } .follow[hidden] { display:none; } .follow input { flex:1; margin:0; }
+  .turn { margin:0 0 14px; } .turn .you { font-weight:600; margin-bottom:4px; } .ev { color:var(--muted,#8a8a8f); font-size:12.5px; line-height:1.5; font-family:ui-monospace,Consolas,monospace; word-break:break-word; }
+  .ev.think { font-style:italic; } .ev.err { color:#ff6b6b; } .ev.text { color:var(--text); font-family:var(--font); font-size:14px; }
+  .result .rh b { font-weight:600; } .result pre { margin:0; white-space:pre-wrap; word-break:break-word; font:14px/1.6 var(--font); max-height:46vh; overflow:auto; }
+  .tier { font-size:12px; color:var(--dim); background:var(--chip); padding:1px 8px; border-radius:999px; margin-left:8px; }
+
+  /* bottom dock */
+  #dock { position:fixed; left:0; right:0; bottom:0; z-index:30; padding:12px 24px 18px; background:linear-gradient(to top, var(--bg) 55%, transparent); pointer-events:none; }
+  #dockin { max-width:none; pointer-events:auto; background:var(--glass); backdrop-filter:saturate(180%) blur(24px); -webkit-backdrop-filter:saturate(180%) blur(24px); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); padding:10px 12px 10px 16px; }
+  #dtop { display:flex; align-items:center; gap:10px; margin-bottom:4px; flex-wrap:wrap; }
+  #dtop .seg button { padding:2px 11px; font-size:12.5px; }
+  #quick { display:flex; gap:6px; flex-wrap:wrap; }
+  #quick button { font-size:12.5px; color:var(--dim); padding:3px 10px; border-radius:999px; border:1px solid var(--line); }
+  #quick button:hover { color:var(--text); background:var(--chip); }
+  #field { display:flex; align-items:flex-end; gap:10px; }
+  #ask { flex:1; resize:none; border:0; background:transparent; color:var(--text); font:15.5px/1.5 var(--font); padding:6px 0; max-height:42vh; overflow-y:auto; outline:none; }
+  #ask::placeholder { color:var(--faint); }
+  #send { width:34px; height:34px; border-radius:50%; background:var(--accent); color:var(--accent-text); font-size:18px; font-weight:600; flex:none; display:grid; place-items:center; margin-bottom:2px; }
+  #send:disabled { background:var(--chip); color:var(--faint); cursor:default; }
+
+  /* forms */
+  input[type=text], select { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; }
+  input[type=text] { width:100%; }
+  .switch { position:relative; width:42px; height:25px; border-radius:13px; background:var(--chip); flex:none; transition:background .15s; }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:21px; height:21px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:left .15s; }
+  .switch.on { background:var(--ok); } .switch.on::after { left:19px; }
+  .field-row { display:flex; gap:8px; margin:12px 0 4px; }
+  pre.plain { margin:0; white-space:pre-wrap; word-break:break-word; font:13px/1.6 var(--font); color:var(--dim); }
+  a.link { color:var(--accent); text-decoration:none; } a.link:hover { text-decoration:underline; }
+  .back { color:var(--accent); font-size:14px; margin-bottom:14px; display:inline-block; }
+
+  /* usage */
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .stat { background:var(--surface); border-radius:16px; padding:16px 18px; } .stat b { display:block; font-size:30px; font-weight:700; letter-spacing:-.03em; margin:2px 0; } .stat span { color:var(--dim); font-size:13px; }
+  .two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+  .urow { display:grid; grid-template-columns:1fr 60px 80px 70px; gap:10px; padding:10px 16px; font-size:13.5px; } .urow + .urow { border-top:1px solid var(--line); }
+  .urow.rec { grid-template-columns:120px 80px 1fr 90px 54px 60px; } .urow > :not(:first-child) { text-align:right; } .urow.rec > :nth-child(3) { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .urow.head { color:var(--faint); font-size:12.5px; }
+
+  /* worktrees */
+  .repo { background:var(--surface); border-radius:16px; padding:16px 18px; margin-bottom:14px; overflow-x:auto; }
+  .repo h3 { margin:0 0 2px; font-size:16px; font-weight:600; }
+  .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12.5px; background:var(--chip); }
+  .lane { cursor:pointer; } .lane:hover .lbl { fill:var(--accent); }
+  @keyframes dash { to { stroke-dashoffset:-24; } } .run { stroke-dasharray:6 6; animation:dash 1s linear infinite; }
+  .code { font:12px var(--mono); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:7px 10px; margin:4px 0 10px; word-break:break-all; user-select:all; }
+  #vWt .grid { display:grid; grid-template-columns:1fr 360px; gap:20px; } @media (max-width:1000px){ #vWt .grid { grid-template-columns:1fr; } }
+  .panel { background:var(--surface); border-radius:16px; padding:16px 18px; margin-bottom:14px; }
+  .panel h3 { margin:0 0 6px; font-size:15px; font-weight:600; }
+
+  /* brain */
+  #vBrain { display:grid; grid-template-columns:1fr 380px; gap:18px; padding:18px 24px; height:calc(100vh - 58px - var(--dockh)); }
+  #vBrain[hidden] { display:none; }
+  #gwrap { position:relative; background:var(--surface); border-radius:18px; overflow:hidden; min-height:340px; }
+  #graph { width:100%; height:100%; display:block; cursor:grab; }
+  #gtools { position:absolute; left:12px; top:12px; right:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; pointer-events:none; }
+  #gtools > * { pointer-events:auto; } #gsearch { width:210px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; background:var(--glass); backdrop-filter:blur(10px); border:1px solid var(--line); font-size:12px; color:var(--dim); cursor:pointer; user-select:none; }
+  .chip.on { color:var(--text); } .chip i { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  #legend { display:flex; gap:6px; flex-wrap:wrap; }
+  #gstats { position:absolute; left:14px; bottom:10px; font-size:12px; color:var(--dim); }
+  #side { overflow:auto; }
+  .rv { border-top:1px solid var(--line); padding:12px 0; } .rv h4 { margin:0 0 4px; font-size:14px; font-weight:600; } .rv p { margin:4px 0; color:var(--dim); font-size:13px; }
+  .rv .rowb { display:flex; gap:6px; margin-top:8px; align-items:center; flex-wrap:wrap; }
+  .nb { display:inline-block; margin:2px 4px 2px 0; padding:1px 9px; border-radius:999px; background:var(--chip); font-size:12px; cursor:pointer; }
+  @media (max-width:1000px){ #vBrain { grid-template-columns:1fr; height:auto; } #gwrap { height:60vh; } #bar { grid-template-columns:1fr; justify-items:center; } #modewrap { justify-self:center; } }
+  @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
+  #tokgate { position:fixed; inset:0; z-index:100; background:var(--bg); display:flex; align-items:center; justify-content:center; padding:24px; }
+  .tokbox { width:100%; max-width:360px; display:flex; flex-direction:column; gap:12px; } .tokbox h2 { margin:0; font-size:22px; letter-spacing:-.02em; } .tokbox p { margin:0; }
+  .tokbox input { background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; font:inherit; font-size:16px; outline:0; }
+  @media (max-width:640px) {
+    body { font-size:16px; padding-top:env(safe-area-inset-top); }
+    nav.tabs { overflow-x:auto; max-width:100%; scrollbar-width:none; } nav.tabs::-webkit-scrollbar { display:none; }
+    #dock { padding:10px 12px calc(12px + env(safe-area-inset-bottom)); }
+    #dockin textarea, #dockin input { font-size:16px; }   /* 16px stops iOS zooming into the box */
+    button, .btn { min-height:40px; }
+  }
+</style>
+</head>
+<body>
+<header id="bar">
+  <div id="brand"><span id="dot" title="connecting"></span>Jarvis</div>
+  <nav class="tabs" aria-label="Sections">
+    <button id="tHome" class="on">Home</button><button id="tProj">Projects</button><button id="tWt">Worktrees</button><button id="tUse">Usage</button><button id="tBrain">Brain<span id="rbadge" class="badge" data-n="0"></span></button>
+  </nav>
+  <div id="modewrap" title="Fast prototype: Claude, quicker, may have issues. Final product: Codex, takes longer, fewer issues. Applies to tasks set to agent:auto.">
+    <div class="seg" id="mode"><button id="mA" class="on">Fast prototype</button><button id="mB">Final product</button></div>
+  </div>
+</header>
+
+<main id="vHome" class="page">
+  <h1 class="title">Today</h1>
+  <p class="sub" id="sub">&nbsp;</p>
+  <div id="resultCard" class="result" hidden>
+    <div class="rh"><span><b id="rtitle">Result</b><span id="rtier" class="tier" hidden></span></span><span><button class="btn" id="rcode" title="Open this conversation in a full Claude Code terminal with the context">Continue in Claude Code</button> <button class="btn" id="rclose">Dismiss</button></span></div>
+    <pre id="rbody"></pre>
+    <div id="ranswer" class="follow" hidden><textarea id="ratext" rows="3" placeholder="Your answer to the open questions. Saved to the project's decisions so the agents read it." style="flex:1;margin:0"></textarea><button class="btn" id="rasave">Save answer</button></div>
+    <div id="rfollow" class="follow" hidden><input id="rtext" type="text" placeholder="Reply to Claude…" autocomplete="off"><button class="btn" id="rsend">Send</button><button class="btn" id="rstop" hidden>Stop</button></div>
+  </div>
+  <div id="homeLists"></div>
+  <div class="headrow"><h2>Recent projects</h2><button class="btn" id="homeAll">All projects</button></div>
+  <div class="cards" id="homeRecent"></div>
+  <h2>Activity</h2><div class="list" id="jobs"></div>
+  <h2>Latest outputs</h2><div class="list" id="outputs"></div>
+  <div id="dirWrap" hidden><h2>Directives</h2><pre class="plain" id="directives"></pre></div>
+</main>
+
+<main id="vProj" class="page" hidden>
+  <div id="projList">
+    <div class="headrow"><div><h1 class="title">Projects</h1><p class="sub" style="margin-bottom:0" id="projSub"></p></div><button class="btn primary" id="newBtn">New project</button></div>
+    <div id="newBox" class="field-row" hidden><input type="text" id="newName" placeholder="Project name, for example Rover firmware" maxlength="60"><button class="btn primary" id="newGo">Create</button><button class="btn" id="newCancel">Cancel</button></div>
+    <p id="newErr" class="muted" style="color:var(--bad);margin:4px 0 0" hidden></p>
+    <div style="margin-top:26px"><input type="text" id="projFilter" placeholder="Search projects"></div>
+    <h2>Recent</h2><div class="cards" id="projRecent"></div>
+    <div id="projAllWrap"><h2>All projects</h2><div class="list" id="projAll"></div></div>
+    <div id="brainWrap"><h2>In your brain</h2><p class="muted" style="margin:-4px 0 10px">Knowledge notes from your old vault. Start a project folder to give one a task queue.</p><div class="list" id="brainProj"></div></div>
+  </div>
+  <div id="projDetail" hidden></div>
+</main>
+
+<main id="vWt" class="page wide" hidden>
+  <h1 class="title">Worktrees</h1>
+  <p class="sub">Every git branch Jarvis opened for a task. Nothing is merged, pushed or deleted for you.</p>
+  <div class="grid"><div id="wtmain"></div>
+    <div><div class="panel"><h3>Selected</h3><div id="wtdetail" class="muted">Click a branch.</div></div></div></div>
+</main>
+
+<main id="vUse" class="page wide" hidden>
+  <h1 class="title">Usage</h1>
+  <p class="sub">Everything Jarvis ran, plus every Claude Code terminal on this PC. Terminal costs are estimates at API prices, not what your plan bills; a terminal counts as one run per day.</p>
+  <div class="stats" id="usecards"></div>
+  <div class="two"><div><h2>By project</h2><div class="list" id="useproj"></div></div><div><h2>By agent</h2><div class="list" id="useagent"></div></div><div><h2>By kind</h2><div class="list" id="usekind"></div></div></div>
+  <h2>Recent runs</h2><div class="list" id="userecent"></div>
+</main>
+
+<div id="vBrain" hidden>
+  <div id="gwrap">
+    <canvas id="graph"></canvas>
+    <div id="gtools"><input type="text" id="gsearch" placeholder="Search notes"><span id="legend"></span>
+      <span class="chip on" id="softchip" title="Dashed lines: a chat and its topic hub">Topic links</span></div>
+    <div id="gstats"></div>
+  </div>
+  <div id="side">
+    <div class="panel"><h3>Chat review <span id="rcount" class="muted"></span></h3>
+      <div class="muted" style="font-size:13px;margin-bottom:6px">Chats the filter wasn't sure about. Nothing reaches the brain until you answer.</div>
+      <div id="review"></div></div>
+    <div class="panel"><h3>Selected note</h3><div id="detail" class="muted">Click a node.</div></div>
+    <div class="panel"><h3>Brain health</h3><div id="health" class="muted"></div>
+      <div style="margin-top:10px"><button class="btn" id="reindex">Re-index brain</button></div></div>
+  </div>
+</div>
+
+<div id="dock"><div id="dockin">
+  <div id="dtop">
+    <div class="seg" id="dmode"><button class="on" data-m="ask">Ask</button><button data-m="cap">Capture</button></div>
+    <div id="quick"></div>
+  </div>
+  <div id="field">
+    <textarea id="ask" rows="1" placeholder="Ask Jarvis, or describe the work" aria-label="Message Jarvis"></textarea>
+    <button id="send" aria-label="Send" disabled>↑</button>
+  </div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const url = new URL(location.href);
+const store = { get(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { localStorage.setItem(k, v); sessionStorage.setItem(k, v); } catch (e) {} } };
+let TOKEN = url.searchParams.get("token") || store.get("jt");
+if (TOKEN) store.set("jt", TOKEN);
+if (url.searchParams.has("token")) history.replaceState(null, "", location.pathname);
+function askToken(msg) {      // phone / teammate / home-screen app: no token in the URL, so sign in once and remember it
+  if ($("tokgate")) return;
+  const g = el("div"); g.id = "tokgate";
+  const box = el("div", "tokbox"); box.append(el("h2", null, "Sign in to Jarvis"), el("p", "dim", msg || "Use your username and password. (Owner: leave the username empty and paste your token as the password.)"));
+  const mk = (ph, type) => { const i = el("input"); i.type = type; i.placeholder = ph; i.autocomplete = "off"; i.autocapitalize = "off"; i.autocorrect = "off"; return i; };
+  const u = mk("Username", "text"), inp = mk("Password or token", "password"), err = el("p", "dim"), b = el("button", "btn primary", "Sign in");
+  b.onclick = async () => {
+    const pw = inp.value.trim(); if (!pw) return;
+    if (!u.value.trim()) { store.set("jt", pw); location.reload(); return; }
+    b.disabled = true;
+    try {
+      const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: u.value.trim(), password: pw }) });
+      const j = await r.json();
+      if (r.ok && j.token) { store.set("jt", j.token); location.reload(); return; }
+      err.textContent = j.error || "Sign-in failed.";
+    } catch (e) { err.textContent = "Can't reach Jarvis."; }
+    b.disabled = false;
+  };
+  inp.onkeydown = u.onkeydown = e => { if (e.key === "Enter") b.click(); };
+  box.append(u, inp, b, err); g.append(box); document.body.append(g); u.focus();
+}
+if (!TOKEN) document.addEventListener("DOMContentLoaded", () => askToken());
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "X-Jarvis-Token": TOKEN, ...(opts.headers || {}) } });
+  if (r.status === 401) askToken("Your session ended. Sign in again.");
+  if (!r.ok && r.status !== 202 && r.status !== 501 && r.status !== 400) throw new Error(r.status);
+  return r;
+}
+const post = (path, data) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const dark = () => true;
+
+/* ---------- build mode ---------- */
+let MODE = "prototype";
+function paintMode(m) { MODE = m; $("mA").classList.toggle("on", m !== "final"); $("mB").classList.toggle("on", m === "final"); }
+async function setMode(m) { paintMode(m); try { await post("/api/mode", { mode: m }); } catch (e) { refresh(); } }
+$("mA").onclick = () => setMode("prototype"); $("mB").onclick = () => setMode("final");
+
+/* ---------- dock: auto-growing box, ask / capture ---------- */
+const QUICK = [["Plan my day", "What should I work on today?"], ["Triage inbox", "Triage my inbox."], ["Project status", "How are all my projects going?"], ["Run queue", "Run the queue and tell me what is running."], ["Close day", "I'm done for the day."]];
+QUICK.forEach(([label, text]) => { const b = el("button", null, label); b.onclick = () => ask(text); $("quick").append(b); });
+let dmode = "ask";
+document.querySelectorAll("#dmode button").forEach(b => b.onclick = () => {
+  dmode = b.dataset.m; document.querySelectorAll("#dmode button").forEach(x => x.classList.toggle("on", x === b));
+  $("ask").placeholder = dmode === "ask" ? "Ask Jarvis, or describe the work" : "Save an idea, fact or task to your inbox"; $("quick").hidden = dmode !== "ask"; $("ask").focus(); sizeDock();
+});
+function grow() { const a = $("ask"); a.style.height = "auto"; a.style.height = Math.min(a.scrollHeight, innerHeight * .42) + "px"; $("send").disabled = !a.value.trim(); sizeDock(); }
+function sizeDock() { document.documentElement.style.setProperty("--dockh", $("dock").offsetHeight + "px"); }
+$("ask").addEventListener("input", grow);
+$("ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } });
+$("send").onclick = submit;
+new ResizeObserver(sizeDock).observe($("dock")); addEventListener("resize", () => { grow(); if (!$("vBrain").hidden && GR) fit(); });
+async function submit() {
+  const text = $("ask").value.trim(); if (!text) return;
+  $("ask").value = ""; grow();
+  if (dmode === "cap") { await post("/api/capture", { text }); toast("Saved to inbox"); return; }
+  ask(text);
+}
+function toast(msg) { const t = el("div", null, msg); t.style.cssText = "position:fixed;left:50%;bottom:calc(var(--dockh) + 18px);transform:translateX(-50%);background:var(--text);color:var(--bg);padding:7px 16px;border-radius:999px;font-size:13.5px;z-index:50"; document.body.append(t); setTimeout(() => t.remove(), 1800); }
+
+let watched = null;
+async function ask(text) {
+  if (!text.trim()) return;
+  showTab("home");
+  const r = await post("/api/ask", { text, project: (openName && $("projDetail").offsetParent !== null) ? openName : "" });
+  watched = (await r.json()).job; showJob(watched); refresh();
+}
+
+/* ---------- home ---------- */
+const STATE = { " ": ["Queued", "queued"], "~": ["Running", "run"], "x": ["Done", "done"], "!": ["Needs you", "bad"] };
+let LAST = null;
+function fmtAgo(sec) { return sec < 90 ? Math.round(sec) + "s ago" : sec < 5400 ? Math.round(sec / 60) + " min ago" : sec < 129600 ? Math.round(sec / 3600) + " h ago" : Math.round(sec / 86400) + " d ago"; }
+function taskRow(proj, t, withProj) {
+  const row = el("div", "row"); const [label, cls] = STATE[t.box];
+  const main = el("div", "main"); main.append(el("div", "t", t.title), el("div", "meta", `${withProj ? proj + " · " : ""}${t.id} · ${t.agent}${t.model ? ":" + t.model : ""}`));
+  row.append(el("span", "sdot " + cls), main, el("span", "meta", label));
+  if (t.box === " " && t.agent !== "me") { const b = el("button", "btn", "Run"); b.onclick = async () => { b.disabled = true; const r = await post("/api/dispatch", { project: proj, id: t.id }); watched = (await r.json()).job; refresh(); }; row.append(b); }
+  return row;
+}
+function renderHome(s) {
+  const all = s.projects.flatMap(p => p.tasks.map(t => [p.name, t]));
+  const by = b => all.filter(([, t]) => t.box === b);
+  const c = { " ": by(" ").length, "~": by("~").length, "x": by("x").length, "!": by("!").length };
+  const parts = []; if (c["~"]) parts.push(`${c["~"]} running`); if (c["!"]) parts.push(`${c["!"]} need${c["!"] === 1 ? "s" : ""} you`); if (c[" "]) parts.push(`${c[" "]} queued`);
+  $("sub").textContent = parts.length ? parts.join(", ") : (all.length ? "All clear." : "Nothing queued yet. Ask Jarvis below to get started.");
+  const box = $("homeLists"); box.replaceChildren();
+  [["!", "Needs you"], ["~", "Running"], [" ", "Up next"]].forEach(([b, title]) => {
+    const rows = by(b).slice(0, 8); if (!rows.length) return;
+    box.append(el("h2", null, title)); const l = el("div", "list"); rows.forEach(([p, t]) => l.append(taskRow(p, t, true))); box.append(l);
+  });
+  $("directives").textContent = s.directives || ""; $("dirWrap").hidden = !s.directives;
+  const jobs = $("jobs"); jobs.replaceChildren();
+  if (!s.jobs.length) jobs.append(el("div", "empty", "Nothing yet. Ask something and it shows up here."));
+  s.jobs.slice(0, 8).forEach(j => { const r = el("div", "row click"); const m = el("div", "main"); m.append(el("div", "t", j.label), el("div", "meta", `${j.kind}${j.tier ? ", tier " + j.tier : ""} · ${fmtAgo(Date.now() / 1000 - j.started)}`));
+    r.append(el("span", "sdot " + (j.status === "running" ? "run" : j.status === "done" ? "done" : "bad")), m, el("span", "meta", j.status === "running" ? "Working" : j.status === "done" ? "Done" : "Failed")); r.onclick = () => { watched = j.id; showJob(j.id); }; jobs.append(r); });
+  const outs = $("outputs"); outs.replaceChildren();
+  if (!s.outputs.length) outs.append(el("div", "empty", "Finished task reports land here."));
+  s.outputs.slice(0, 6).forEach(o => { const r = el("div", "row click"); r.append(el("div", "main t", o.name.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "")), el("span", "meta", fmtAgo(Date.now() / 1000 - o.mtime)));
+    r.onclick = async () => showResult(o.name, await (await api("/api/output/" + encodeURIComponent(o.name))).text()); outs.append(r); });
+}
+function showResult(title, text, tier) {
+  { const isRep = /^\d{4}-\d{2}-\d{2}-.+\.md$/.test(title) && /open question/i.test(String(text)); $("ranswer").hidden = !isRep; if (isRep) { answerFor = title; $("ratext").value = ""; } }
+  if (!arguments[3]) { $("rcode").hidden = true; $("rfollow").hidden = true; threadId = null; }
+  $("resultCard").hidden = false; $("rtitle").textContent = title;
+  const rb = $("rbody"); rb.replaceChildren();   // tiny markdown: **bold** only, everything else stays plain text
+  String(text).split(/(\*\*[^*\n]+\*\*)/).forEach(part => rb.append(/^\*\*[^*]+\*\*$/.test(part) ? el("strong", null, part.slice(2, -2)) : document.createTextNode(part)));
+  $("rtier").hidden = !tier; if (tier) $("rtier").textContent = tier === 1 ? "answered locally" : tier === 2 ? "quick answer" : "full run";
+  $("resultCard").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+async function handoff(body, btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "Opening…";
+  try { const d = await (await post("/api/handoff", body)).json();
+    if (d.launched) toast(d.resumed ? "Resumed in Claude Code" : "Opened in Claude Code");
+    else if (d.command) { try { await navigator.clipboard.writeText(d.command); } catch (e) {} toast("Couldn't open a terminal. Command copied: " + d.command); }
+    else toast(d.error || "Couldn't hand off"); } catch (e) { toast("Couldn't hand off"); }
+  btn.disabled = false; btn.textContent = old;
+}
+let shownJob = null;
+$("rcode").onclick = () => { if (shownJob) handoff({ job: shownJob }, $("rcode")); };
+$("rclose").onclick = () => { $("resultCard").hidden = true; watched = null; };
+async function showJob(id) {
+  let j; try { j = await (await api("/api/job/" + id)).json(); } catch (e) { return; }
+  if (!j || !j.id) return;
+  shownJob = id; threadId = j.thread; $("rcode").hidden = false; $("ranswer").hidden = true;
+  const turns = j.turns && j.turns.length ? j.turns : [j];
+  const card = $("resultCard"), rb = $("rbody");
+  const prevTop = rb.scrollTop, stick = card.hidden || (rb.scrollHeight - rb.scrollTop - rb.clientHeight < 80);
+  const fresh = card.hidden || lastOpened !== id; lastOpened = id;
+  card.hidden = false; $("rtitle").textContent = turns[0].text ? String(turns[0].text).slice(0, 70) : j.label;
+  $("rtier").hidden = !j.tier; if (j.tier) $("rtier").textContent = j.tier === 1 ? "answered locally" : j.tier === 2 ? "quick answer" : "full run";
+  rb.replaceChildren();
+  turns.forEach(t => {
+    const d = el("div", "turn"); d.append(el("div", "you", "You: " + t.text));
+    const run = t.status === "running";
+    (t.events || []).filter(e => run || e.k !== "text").forEach(e => d.append(el("div", "ev " + e.k, (e.k === "tool" ? "▸ " : e.k === "think" ? "… " : "") + e.s)));
+    if (run) d.append(el("div", "ev", "Working…"));
+    else d.append(document.createTextNode(t.result || "(empty)"));
+    rb.append(d);
+  });
+  const last = turns[turns.length - 1], running = last.status === "running";
+  $("rfollow").hidden = false; $("rstop").hidden = !running; $("rsend").disabled = running;
+  $("rtext").placeholder = running ? "Claude is working…" : "Reply to Claude…";
+  rb.scrollTop = stick ? rb.scrollHeight : prevTop;   // never yank the reader back while Claude works
+  if (fresh && !watchedAuto) card.scrollIntoView({ block: "nearest", behavior: "smooth" });   // only when you open it
+}
+let lastOpened = null, watchedAuto = false;
+let threadId = null, answerFor = null;
+$("rasave").onclick = async () => { const text = $("ratext").value.trim(); if (!text || !answerFor) return;
+  const r = await post("/api/answer", { report: answerFor, text }); const d = await r.json();
+  if (d.ok) { $("ratext").value = ""; toast("Saved to " + d.project + " decisions"); } else toast(d.error || "Couldn't save"); };
+async function sendFollow() {
+  const text = $("rtext").value.trim(); if (!text || !threadId) return;
+  $("rtext").value = ""; $("rsend").disabled = true;
+  const r = await post("/api/ask", { text, thread: threadId }); const d = await r.json();
+  if (d.job) { watched = d.job; showJob(d.job); refresh(); } else { $("rtext").value = text; $("rsend").disabled = false; toast(d.error || "Couldn't send"); }
+}
+$("rsend").onclick = sendFollow; $("rtext").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); sendFollow(); } };
+$("rstop").onclick = async () => { if (shownJob) { await post("/api/job/stop", { job: shownJob }); toast("Stopping…"); } };
+let busy = false, refreshing = false;
+async function refresh() {
+  if (refreshing) return; refreshing = true;
+  try {
+    const s = await (await api("/api/state")).json(); LAST = s;
+    if (s.mode) paintMode(s.mode); if (s.review != null) { $("rbadge").textContent = s.review || ""; $("rbadge").dataset.n = s.review; }
+    busy = s.jobs.some(j => j.status === "running") || s.projects.some(p => p.tasks.some(t => t.box === "~"));
+    $("dot").className = busy ? "busy" : "on"; $("dot").title = busy ? "Working" : "Online";
+    renderHome(s);
+    if (!$("projDetail").hidden && openName) renderDetailTasks(s);
+    if (watched) { watchedAuto = true; showJob(watched).finally(() => { watchedAuto = false; }); if (!busy) watched = null; }
+  } catch (e) { $("dot").className = ""; $("dot").title = "Offline or bad token"; $("sub").textContent = "Can't reach Jarvis. Restart the app."; }
+  finally { refreshing = false; }
+}
+setInterval(refresh, 3000);
+
+/* ---------- tabs ---------- */
+const TABS = { home: ["vHome", "tHome"], proj: ["vProj", "tProj"], wt: ["vWt", "tWt"], use: ["vUse", "tUse"], brain: ["vBrain", "tBrain"] };
+function showTab(t) {
+  for (const k in TABS) { $(TABS[k][0]).hidden = k !== t; $(TABS[k][1]).classList.toggle("on", k === t); }
+  if (t === "proj") loadProjects(); if (t === "use") loadUse(); if (t === "wt") loadWt(); if (t === "brain") loadBrain();
+  sizeDock(); try { sessionStorage.setItem("tab", t); } catch (e) {}
+}
+for (const k in TABS) $(TABS[k][1]).onclick = () => { if (k === "proj") closeDetail(); showTab(k); };
+$("homeAll").onclick = () => showTab("proj");
+
+/* ---------- projects ---------- */
+let PJ = null, openName = null;
+function projCard(p) {
+  const b = el("button", "card"); const c = p.counts;
+  b.append(el("b", null, p.name), el("span", "brief", p.brief || "No brief yet."));
+  const bits = []; if (c["~"]) bits.push(c["~"] + " running"); if (c["!"]) bits.push(c["!"] + " need you"); if (c[" "]) bits.push(c[" "] + " queued"); if (c["x"]) bits.push(c["x"] + " done");
+  const last = Math.max(p.opened, p.activity); b.append(el("span", "foot", (bits.join(", ") || "No tasks") + (last ? " · " + fmtAgo(Date.now() / 1000 - last) : "")));
+  b.onclick = () => openProject(p.name); return b;
+}
+async function loadProjects() {
+  try { PJ = await (await api("/api/projects")).json(); } catch (e) { return; }
+  drawProjects();
+}
+function drawProjects() {
+  if (!PJ) return; const q = $("projFilter").value.trim().toLowerCase();
+  const list = PJ.projects.filter(p => !q || p.name.toLowerCase().includes(q) || p.brief.toLowerCase().includes(q)).sort((a, b) => Math.max(b.opened, b.activity) - Math.max(a.opened, a.activity));
+  $("projSub").textContent = `${PJ.projects.length} project${PJ.projects.length === 1 ? "" : "s"}`;
+  const rec = $("projRecent"); rec.replaceChildren();
+  list.slice(0, 4).forEach(p => rec.append(projCard(p)));
+  if (!list.length) rec.append(el("div", "empty", q ? "No project matches." : "No projects yet. Choose New project."));
+  const rest = list.slice(4); $("projAllWrap").hidden = !rest.length;
+  const all = $("projAll"); all.replaceChildren();
+  rest.forEach(p => { const r = el("div", "row click"); const m = el("div", "main"); m.append(el("div", "t", p.name), el("div", "meta", p.brief || "No brief yet."));
+    r.append(m, el("span", "meta", fmtAgo(Date.now() / 1000 - Math.max(p.opened, p.activity)))); r.onclick = () => openProject(p.name); all.append(r); });
+  const bw = $("brainProj"); bw.replaceChildren(); const bl = PJ.brain.filter(b => !q || b.title.toLowerCase().includes(q));
+  $("brainWrap").hidden = !bl.length;
+  bl.forEach(b => { const r = el("div", "row"); const m = el("div", "main"); m.append(el("div", "t", b.title), el("div", "meta", b.summary || b.status || "Knowledge note"));
+    const a = el("a", "link", "Open note"); a.href = "obsidian://open?vault=jarvis&file=" + encodeURIComponent(b.id.replace(/\.md$/, "")); a.style.fontSize = "13.5px";
+    r.append(m, a);
+    if (!b.has_exec) { const s = el("button", "btn", "Start project folder"); s.onclick = async () => { s.disabled = true; const res = await post("/api/project/new", { name: b.title }); const d = await res.json(); if (d.slug) { await loadProjects(); openProject(d.slug); } else { s.disabled = false; toast(d.error || "Couldn't create"); } }; r.append(s); }
+    bw.append(r); });
+}
+$("projFilter").oninput = drawProjects;
+$("newBtn").onclick = () => { $("newBox").hidden = false; $("newName").focus(); };
+$("newCancel").onclick = () => { $("newBox").hidden = true; $("newErr").hidden = true; $("newName").value = ""; };
+async function createProject() {
+  const name = $("newName").value.trim(); if (!name) return;
+  const r = await post("/api/project/new", { name }); const d = await r.json();
+  if (d.slug) { $("newCancel").onclick(); await loadProjects(); openProject(d.slug); } else { $("newErr").textContent = d.error || "Couldn't create the project."; $("newErr").hidden = false; }
+}
+$("newGo").onclick = createProject; $("newName").onkeydown = e => { if (e.key === "Enter") createProject(); };
+
+async function openProject(name) {
+  openName = name; post("/api/settings", { project: name, opened: true });
+  let d; try { d = await (await api("/api/project?name=" + encodeURIComponent(name))).json(); } catch (e) { return; }
+  $("projList").hidden = true; const box = $("projDetail"); box.hidden = false; box.replaceChildren();
+  const back = el("button", "back", "‹ Projects"); back.onclick = () => { closeDetail(); loadProjects(); }; box.append(back, el("h1", "title", d.name));
+  box.append(el("p", "sub", ((d.brief || "").split("\n").map(l => l.trim()).find(l => l && !l.startsWith("#") && !l.startsWith("<!--")) || "No brief yet. Write one in brief.md.").replace(/^[>\-\s]+/, "").slice(0, 160)));
+  const oc = el("button", "btn", "Open in Claude Code"); oc.style.marginBottom = "18px"; oc.title = "A terminal opens with this project's brain notes, tasks and reports already loaded.";
+  oc.onclick = () => handoff({ project: d.name }, oc); box.append(oc);
+  const gate = el("div", "list"), gr = el("div", "row"); const gm = el("div", "main"); gm.append(el("div", "t", "Test gate"), el("div", "meta", "After a code task, run the tests. A failure sends the task back to you instead of marking it done."));
+  const sw = el("button", "switch" + (d.gate.on ? " on" : "")); sw.setAttribute("role", "switch"); sw.setAttribute("aria-checked", d.gate.on); sw.setAttribute("aria-label", "Test gate");
+  const cmd = el("input"); cmd.type = "text"; cmd.placeholder = "Test command (blank to detect)"; cmd.value = d.gate.cmd || ""; cmd.style.cssText = "width:240px;margin:0"; cmd.hidden = !d.gate.on;
+  sw.onclick = async () => { const on = !sw.classList.contains("on"); sw.classList.toggle("on", on); sw.setAttribute("aria-checked", on); cmd.hidden = !on; await post("/api/settings", { project: d.name, on }); };
+  cmd.onchange = () => post("/api/settings", { project: d.name, cmd: cmd.value });
+  gr.append(gm, cmd, sw); gate.append(gr); box.append(gate);
+  box.append(el("h2", null, "Tasks")); const tl = el("div", "list"); tl.id = "dTasks"; box.append(tl);
+  if (d.jobs && d.jobs.length) {
+    box.append(el("h2", null, "Conversation")); const cl = el("div", "list");
+    d.jobs.forEach(j => { const r = el("div", "row click"), m = el("div", "main"); m.append(el("div", "t", j.text.slice(0, 140)), el("div", "meta", `${j.preview || (j.status === "running" ? "Working…" : "")} · ${fmtAgo(Date.now() / 1000 - j.started)}`));
+      r.append(el("span", "sdot " + (j.status === "running" ? "run" : j.status === "done" ? "done" : "bad")), m); r.onclick = () => { watched = j.id; showTab("home"); showJob(j.id); }; cl.append(r); });
+    box.append(cl);
+  }
+  if (d.outputs.length) { box.append(el("h2", null, "Reports")); const ol = el("div", "list"); d.outputs.forEach(n => { const r = el("div", "row click"); r.append(el("div", "main t", n.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, ""))); r.onclick = async () => { showTab("home"); showResult(n, await (await api("/api/output/" + encodeURIComponent(n))).text()); }; ol.append(r); }); box.append(ol); }
+  if (d.log.length) { box.append(el("h2", null, "Log")); const pre = el("pre", "plain", d.log.join("\n")); box.append(pre); }
+  if (d.brain_note) { const a = el("a", "link", "Open its brain note in Obsidian"); a.href = "obsidian://open?vault=jarvis&file=" + encodeURIComponent(d.brain_note.replace(/\.md$/, "")); a.style.cssText = "display:inline-block;margin-top:22px"; box.append(a); }
+  DETAIL_TASKS = d.tasks; renderDetailTasks(LAST);
+}
+let DETAIL_TASKS = [];
+function renderDetailTasks(s) {
+  const tl = $("dTasks"); if (!tl) return; tl.replaceChildren();
+  const p = s && s.projects.find(x => x.name === openName); const tasks = p ? p.tasks : DETAIL_TASKS;
+  if (!tasks.length) tl.append(el("div", "empty", "No tasks. Tell Jarvis what to build for this project."));
+  tasks.forEach(t => tl.append(taskRow(openName, t, false)));
+}
+function closeDetail() { openName = null; $("projDetail").hidden = true; $("projList").hidden = false; }
+
+/* ---------- usage ---------- */
+const money = v => "$" + (v || 0).toFixed(2), mins = v => v < 90 ? Math.round(v) + " s" : (v / 60).toFixed(1) + " min";
+function uRow(a, b, c, d, head) { const r = el("div", "urow" + (head ? " head" : "")); [a, b, c, d].forEach(x => r.append(el("span", null, x))); return r; }
+let useBusy = false;
+async function loadUse() {
+  if (useBusy) return; useBusy = true;
+  let u; try { u = await (await api("/api/usage")).json(); } catch (e) { $("usecards").textContent = "Couldn't load usage."; return; } finally { useBusy = false; }
+  const cards = $("usecards"); cards.replaceChildren();
+  [["Today", u.today], ["Last 7 days", u.week], ["All time", u.all]].forEach(([n, a]) => { const c = el("div", "stat"); c.append(el("span", null, n), el("b", null, money(a.cost)), el("span", null, `${a.runs} runs, ${mins(a.secs)}${a.failed ? ", " + a.failed + " failed" : ""}`)); cards.append(c); });
+  const c = el("div", "stat"); c.append(el("span", null, "Answered without a full run"), el("b", null, String(u.cheap_answers)), el("span", null, "locally or by a quick model")); cards.append(c);
+  const fill = (id, obj) => { const b = $(id); b.replaceChildren(); const k = Object.keys(obj); if (!k.length) b.append(el("div", "empty", "Nothing yet.")); else { b.append(uRow("", "Runs", "Time", "Cost", true)); k.forEach(n => b.append(uRow(n, obj[n].runs, mins(obj[n].secs), money(obj[n].cost)))); } };
+  fill("useproj", u.by_project); fill("useagent", u.by_agent); fill("usekind", u.by_kind);
+  const rc = $("userecent"); rc.replaceChildren();
+  if (!u.recent.length) rc.append(el("div", "empty", "No runs yet. Every task and question from now on is recorded here."));
+  else { const h = el("div", "urow rec head"); ["When", "What", "Details", "Agent", "Time", "Cost"].forEach(x => h.append(el("span", null, x))); rc.append(h); }
+  u.recent.forEach(r => { const d = el("div", "urow rec"); const tag = r.kind === "ask" ? `Ask, tier ${r.tier}` : r.kind === "terminal" ? "Terminal" : (r.task || "Task");
+    [r.ts.replace("T", " ").slice(5, 16), tag, (r.project && r.project !== "-" ? r.project + ": " : "") + (r.title || r.label || ""), `${r.agent}${r.model && r.model !== "-" ? ":" + r.model : ""}`, r.secs != null ? Math.round(r.secs) + "s" : "", r.cost != null ? money(r.cost) : "-"].forEach(x => d.append(el("span", null, x)));
+    if (r.ok === false) d.style.color = "var(--bad)"; if (r.gate === false) d.title = "Test gate failed"; rc.append(d); });
+}
+setInterval(() => { if (!$("vUse").hidden) loadUse(); }, 8000);
+
+/* ---------- worktrees ---------- */
+const SC = { running:"var(--accent)", done:"var(--ok)", "needs-me":"var(--bad)", external:"var(--dim)", removed:"var(--faint)" };
+const NS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+let WT = null, wtBusy = false;
+async function loadWt() {
+  if (wtBusy) return; wtBusy = true;   // the browser allows 6 open requests: overlapping slow ones block every button
+  try { WT = await (await api("/api/worktrees")).json(); } catch (e) { $("wtmain").textContent = "Couldn't load worktrees."; return; } finally { wtBusy = false; }
+  if (WT.loading) { $("wtmain").textContent = "Reading worktrees…"; return; }
+  renderWt();
+}
+function renderWt() {
+  const box = $("wtmain"); box.replaceChildren(); const d = WT || { repos: [], removed: [] };
+  const all = d.repos.flatMap(r => r.worktrees), cnt = st => all.filter(w => w.state === st).length;
+  const row = el("div"); row.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px";
+  [["running", "running"], ["done", "done"], ["needs-me", "need you"], ["external", "other"]].forEach(([k, l]) => { const p = el("span", "pill", `${cnt(k)} ${l}`); p.style.color = SC[k]; row.append(p); });
+  box.append(row);
+  if (!d.repos.length) {
+    const e = el("div", "panel"); e.append(el("h3", null, "No worktrees yet"), el("div", "muted", "When a task runs in a project whose repo folder is a git repository with at least one commit, its branch appears here. To set one up:"));
+    e.append(el("div", "code", "git -C projects/<slug>/repo init && git -C projects/<slug>/repo commit --allow-empty -m init")); box.append(e); return;
+  }
+  d.repos.forEach(r => box.append(drawRepo(r)));
+  if (d.removed.length) { const s2 = el("div", "panel"); s2.append(el("h3", null, "Removed or missing")); d.removed.forEach(w => s2.append(el("div", "muted", `${w.task} · ${w.branch} · ${w.project}`))); box.append(s2); }
+}
+function drawRepo(r) {
+  const wrap = el("div", "repo"); wrap.append(el("h3", null, r.repo));
+  wrap.append(el("div", "muted", `${r.trunk}, ${r.trunk_commits.length} recent commits, ${r.worktrees.length} worktree${r.worktrees.length === 1 ? "" : "s"}`));
+  const X0 = 60, GAP = 74, TY = 46, LANE = 84, n = r.trunk_commits.length || 1;
+  const maxLane = Math.max(0, ...r.worktrees.map(w => w.commits.length));
+  const W = Math.max(760, X0 + n * GAP + 90 + maxLane * 40), H = TY + 70 + r.worktrees.length * LANE;
+  const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` }); svg.style.cssText = "display:block;margin-top:6px";
+  const mono = "ui-monospace,Consolas,monospace", sans = "-apple-system,Segoe UI,sans-serif";
+  svg.append(sv("text", { x: 8, y: TY + 4, fill: "var(--dim)", "font-size": 11, "font-family": mono }, r.trunk));
+  svg.append(sv("line", { x1: X0 - 14, y1: TY, x2: X0 + (n - 1) * GAP + 30, y2: TY, stroke: "var(--faint)", "stroke-width": 3, "stroke-linecap": "round" }));
+  r.trunk_commits.forEach((c, i) => { const x = X0 + i * GAP; const dot = sv("circle", { cx: x, cy: TY, r: 6, fill: "var(--surface)", stroke: "var(--dim)", "stroke-width": 2 });
+    dot.append(sv("title", {}, `${c.sha} ${c.subject}`)); svg.append(dot, sv("text", { x, y: TY - 12, "text-anchor": "middle", fill: "var(--faint)", "font-size": 10, "font-family": mono }, c.sha)); });
+  r.worktrees.forEach((w, i) => {
+    const y = TY + 64 + i * LANE, bi = w.base_in_trunk == null ? n - 1 : w.base_in_trunk, bx = X0 + bi * GAP, sx = bx + 54, col = SC[w.state] || "var(--dim)";
+    const lane = sv("g", { class: "lane" }), cls = w.state === "running" ? "run" : "";
+    lane.append(sv("path", { d: `M ${bx} ${TY} C ${bx} ${y - 6}, ${bx + 14} ${y}, ${sx} ${y}`, fill: "none", stroke: col, "stroke-width": 2.5, class: cls }));
+    const endx = sx + Math.max(1, w.commits.length) * 40;
+    lane.append(sv("line", { x1: sx, y1: y, x2: endx, y2: y, stroke: col, "stroke-width": 2.5, class: cls }));
+    if (!w.commits.length) lane.append(sv("circle", { cx: sx, cy: y, r: 5, fill: "none", stroke: col, "stroke-width": 2 }));
+    w.commits.forEach((c, j) => { const dot = sv("circle", { cx: sx + 14 + j * 40, cy: y, r: 6, fill: col }); dot.append(sv("title", {}, `${c.sha} ${c.subject}`)); lane.append(dot); });
+    lane.append(sv("text", { class: "lbl", x: sx, y: y - 14, fill: "var(--text)", "font-size": 12.5, "font-family": sans, "font-weight": 600 }, `${w.task}  ${w.title ? w.title.slice(0, 44) : ""}`));
+    lane.append(sv("text", { x: endx + 14, y: y + 4, fill: "var(--dim)", "font-size": 11.5, "font-family": sans },
+      `${w.agent}${w.model ? ":" + w.model : ""} · ${w.state} · +${w.ahead} commits · ${w.files.length} files${w.dirty ? " · " + w.dirty + " uncommitted" : ""}`));
+    lane.append(sv("rect", { x: bx - 10, y: y - 28, width: W, height: 44, fill: "transparent" }));
+    lane.onclick = () => showWt(w, r); svg.append(lane);
+  });
+  wrap.append(svg); return wrap;
+}
+function showWt(w, r) {
+  const d = $("wtdetail"); d.replaceChildren(); d.className = "";
+  d.append(el("div", null, w.task + (w.title ? " · " + w.title : ""))); d.lastChild.style.cssText = "font-weight:600;margin-bottom:4px";
+  const p = el("span", "pill", w.state); p.style.color = SC[w.state] || "var(--dim)"; d.append(p, el("div", "muted", `${w.agent}${w.model ? ":" + w.model : ""} · branch ${w.branch} · base ${w.base}`));
+  d.append(el("div", "muted", `+${w.ahead} commits · ${w.files.length} files changed · ${w.dirty} uncommitted`));
+  const lab = t => { const x = el("div", "muted", t); x.style.marginTop = "12px"; return x; };
+  d.append(lab("Worktree folder")); d.append(el("div", "code", w.path));
+  if (w.commits.length) { d.append(lab("Commits")); w.commits.slice().reverse().forEach(c => d.append(el("div", null, `${c.sha}  ${c.subject}`))); d.lastChild.style.fontSize = "13px"; }
+  if (w.files.length) { d.append(lab("Changed files")); w.files.forEach(f => { const x = el("div", null, `${f.s}  ${f.p}`); x.style.cssText = "font:12px var(--mono)"; d.append(x); }); }
+  d.append(lab("Review it")); d.append(el("div", "code", `git -C ${r.repo} diff ${r.trunk}...${w.branch}`));
+  d.append(lab("Merge it when you're happy")); d.append(el("div", "code", `git -C ${r.repo} merge ${w.branch}`));
+  d.append(lab("Clean up afterwards")); d.append(el("div", "code", `git -C ${r.repo} worktree remove ${w.path.split("/").slice(-2).join("/")} && git -C ${r.repo} branch -d ${w.branch}`));
+}
+setInterval(() => { if (!$("vWt").hidden) loadWt(); }, 5000);
+
+/* ---------- brain ---------- */
+const KC = { project:"#0a84ff", hub:"#bf5af2", chat:"#8e8e93", execution:"#30d158", area:"#ff9f0a", resource:"#ff9f0a", inbox:"#ff6b6b", archive:"#636366", system:"#636366", root:"#98989d", template:"#636366", other:"#98989d" };
+const KLABEL = { project:"Projects", hub:"Hubs", chat:"Chats", execution:"Execution", area:"Areas", resource:"Resources", inbox:"Inbox", archive:"Archive", system:"System", root:"Root", template:"Templates", other:"Other" };
+let GR = null, gn = [], gl = [], gby = {}, gview = { x: 0, y: 0, k: 1 }, gsel = null, ghov = null, gq = "", ghide = new Set(), gsoft = true, gdrag = null, gpan = null, cl = {};
+const cv2 = $("graph"), cx = cv2.getContext("2d");
+function groupOf(n) { if (n.kind === "project" || n.kind === "hub") return "Core"; if (n.kind === "chat") return n.cluster; if (n.kind === "execution") return n.cluster + " files"; return "Misc"; }
+function layoutGraph() {
+  const groups = {}; gn.forEach(n => (groups[groupOf(n)] ||= []).push(n));
+  const list = Object.keys(groups).map(k => { const sp = k === "Core" ? 34 : 12.5; return { k, sp, nodes: groups[k], r: sp * Math.sqrt(groups[k].length) + 16 }; });
+  list.sort((a, b) => (a.k === "Core" ? -1 : b.k === "Core" ? 1 : b.nodes.length - a.nodes.length));
+  const placed = [];
+  list.forEach((g, gi) => {
+    if (gi === 0) { g.x = 0; g.y = 0; }
+    else { let rad = placed[0].r + g.r + 40, ang = 0;
+      for (let t = 0; t < 4000; t++) { const x = Math.cos(ang) * rad, y = Math.sin(ang) * rad * .8;
+        if (placed.every(p => Math.hypot(p.x - x, (p.y - y) * 1.1) >= p.r + g.r + 26)) { g.x = x; g.y = y; break; }
+        ang += .35; rad += .9; } }
+    placed.push(g);
+    g.nodes.sort((a, b) => (a.kind === "project" ? -1 : b.kind === "project" ? 1 : 0) || b.degree - a.degree).forEach((n, i) => { const rr = g.sp * Math.sqrt(i + .5), th = i * 2.39996; n.x = g.x + Math.cos(th) * rr; n.y = g.y + Math.sin(th) * rr; });
+  });
+  cl = {}; list.forEach(g => (cl[g.k] = { x: g.x, y: g.y - g.r - 6, name: g.k, n: g.nodes.length }));
+}
+const NOISE = new Set(["personal-misc", "school-academic"]);
+const isNoise = n => (n.kind === "chat" && NOISE.has(n.cluster)) || groupOf(n) === "Misc";
+let showNoise = false;
+function initGraph(g) {
+  GR = g; gby = {}; const noiseN = g.nodes.filter(isNoise).length;
+  gn = g.nodes.filter(n => showNoise || !isNoise(n)).map(n => (gby[n.id] = { ...n, x: 0, y: 0, vx: 0, vy: 0, nb: new Set() }));
+  gl = g.links.filter(l => gby[l.s] && gby[l.t]).map(l => ({ s: gby[l.s], t: gby[l.t], w: l.w }));
+  gl.forEach(l => { l.s.nb.add(l.t.id); l.t.nb.add(l.s.id); });
+  gn.forEach(n => { n.r = Math.max(n.kind === "project" ? 8 : n.kind === "hub" ? 6 : 3, 2.5 + Math.sqrt(n.degree) * 1.3); });
+  layoutGraph(); gview = { x: 0, y: 0, k: 1 }; fit();
+  const kinds = {}; gn.forEach(n => kinds[n.kind] = (kinds[n.kind] || 0) + 1);
+  const lg = $("legend"); lg.replaceChildren();
+  Object.keys(kinds).sort((a, b) => kinds[b] - kinds[a]).forEach(k => {
+    const c = el("span", "chip" + (ghide.has(k) ? "" : " on")); const d = el("i"); d.style.background = KC[k] || "#888"; c.append(d, document.createTextNode(`${KLABEL[k] || k} ${kinds[k]}`));
+    c.onclick = () => { ghide.has(k) ? ghide.delete(k) : ghide.add(k); c.classList.toggle("on", !ghide.has(k)); }; lg.append(c);
+  });
+  if (noiseN) { const c = el("span", "chip" + (showNoise ? " on" : "")); c.textContent = (showNoise ? "Hide" : "Show") + ` personal, school and misc (${noiseN})`; c.onclick = () => { showNoise = !showNoise; initGraph(GR); }; lg.append(c); }
+  const st = g.stats; $("gstats").textContent = `${st.notes} notes, ${st.links} links, ${st.orphans} orphans, ${st.broken_targets} unresolved`;
+}
+function fit() {
+  const w = cv2.parentElement.clientWidth, h = cv2.parentElement.clientHeight, dpr = devicePixelRatio || 1;
+  cv2.width = w * dpr; cv2.height = h * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!gn.length) return;
+  const x0 = Math.min(...gn.map(n => n.x)) - 40, x1 = Math.max(...gn.map(n => n.x)) + 40, y0 = Math.min(...gn.map(n => n.y)) - 50, y1 = Math.max(...gn.map(n => n.y)) + 30;
+  gview.k = Math.min((w - 20) / (x1 - x0), (h - 90) / (y1 - y0), 2); gview.x = w / 2 - ((x0 + x1) / 2) * gview.k; gview.y = (h + 60) / 2 - ((y0 + y1) / 2) * gview.k;
+}
+const vis = n => !ghide.has(n.kind);
+const W2S = (x, y) => [x * gview.k + gview.x, y * gview.k + gview.y];
+function drawG() {
+  if ($("vBrain").hidden) return requestAnimationFrame(drawG);
+  const w = cv2.clientWidth, h = cv2.clientHeight; cx.clearRect(0, 0, w, h);
+  const D = dark(), txt = cssv("--text"), dim = cssv("--dim"), surf = cssv("--surface"), acc = cssv("--accent");
+  const base = D ? "255,255,255" : "0,0,0";
+  const focus = ghov || gsel, fnb = focus ? focus.nb : null, q = gq.toLowerCase();
+  const match = n => !q || n.title.toLowerCase().includes(q) || n.tags.some(t => t.toLowerCase().includes(q));
+  cx.textAlign = "center"; cx.font = "500 12px -apple-system,Segoe UI,sans-serif"; cx.fillStyle = dim;
+  Object.values(cl).forEach(c => { const [sx, sy] = W2S(c.x, c.y); cx.fillText(`${c.name.slice(0, 30)} (${c.n})`, sx, sy); });
+  gl.forEach(l => { if (!vis(l.s) || !vis(l.t) || (!l.w && !gsoft)) return; const [x1, y1] = W2S(l.s.x, l.s.y), [x2, y2] = W2S(l.t.x, l.t.y);
+    const hot = focus && (l.s === focus || l.t === focus); cx.setLineDash(l.w ? [] : [3, 4]); cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2);
+    cx.strokeStyle = hot ? acc : (focus ? `rgba(${base},.04)` : l.w ? `rgba(${base},.14)` : `rgba(${base},.07)`); cx.lineWidth = hot ? 1.6 : 1; cx.stroke(); });
+  cx.setLineDash([]);
+  const labels = [];
+  gn.forEach(n => { if (!vis(n)) return; const [sx, sy] = W2S(n.x, n.y), r = n.r * Math.max(.7, Math.min(gview.k, 1.6));
+    const on = (!focus || n === focus || (fnb && fnb.has(n.id))) && match(n); cx.globalAlpha = on ? 1 : .15;
+    cx.beginPath(); cx.arc(sx, sy, r, 0, 6.283); cx.fillStyle = KC[n.kind] || "#888"; cx.fill();
+    if (n === gsel) { cx.lineWidth = 2; cx.strokeStyle = txt; cx.stroke(); }
+    if (on && (n.kind === "project" || n.kind === "hub" || n.kind === "area" || n === focus || (fnb && focus && fnb.has(n.id)) || (q && match(n)) || gview.k > 1.6)) labels.push([n, sx, sy, r]); cx.globalAlpha = 1; });
+  cx.textAlign = "left"; cx.font = "12px -apple-system,Segoe UI,sans-serif";
+  labels.forEach(([n, sx, sy, r]) => { const t = n.title.length > 34 ? n.title.slice(0, 33) + "…" : n.title; cx.lineWidth = 3; cx.strokeStyle = surf; cx.strokeText(t, sx + r + 4, sy + 4); cx.fillStyle = txt; cx.fillText(t, sx + r + 4, sy + 4); });
+  requestAnimationFrame(drawG);
+}
+function hit(mx, my) { let best = null, bd = 1e9; gn.forEach(n => { if (!vis(n)) return; const [sx, sy] = W2S(n.x, n.y), d = Math.hypot(sx - mx, sy - my), r = Math.max(6, n.r * gview.k + 3); if (d < r && d < bd) { best = n; bd = d; } }); return best; }
+const mpos = e => { const b = cv2.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+cv2.onmousedown = e => { const [mx, my] = mpos(e), n = hit(mx, my); if (n) gdrag = n; else gpan = [mx - gview.x, my - gview.y]; cv2.style.cursor = "grabbing"; cv2.dataset.moved = ""; };
+addEventListener("mousemove", e => { if ($("vBrain").hidden) return; const [mx, my] = mpos(e);
+  if (gdrag) { gdrag.x = (mx - gview.x) / gview.k; gdrag.y = (my - gview.y) / gview.k; cv2.dataset.moved = "1"; }
+  else if (gpan) { gview.x = mx - gpan[0]; gview.y = my - gpan[1]; cv2.dataset.moved = "1"; }
+  else { ghov = hit(mx, my); cv2.style.cursor = ghov ? "pointer" : "grab"; } });
+addEventListener("mouseup", () => { if (gdrag && !cv2.dataset.moved) selectNode(gdrag); gdrag = null; gpan = null; cv2.style.cursor = "grab"; });
+cv2.onwheel = e => { e.preventDefault(); const [mx, my] = mpos(e), f = e.deltaY < 0 ? 1.12 : .89, k = Math.max(.15, Math.min(4, gview.k * f)); gview.x = mx - (mx - gview.x) * (k / gview.k); gview.y = my - (my - gview.y) * (k / gview.k); gview.k = k; };
+$("gsearch").oninput = e => { gq = e.target.value.trim(); };
+$("softchip").onclick = () => { gsoft = !gsoft; $("softchip").classList.toggle("on", gsoft); };
+
+async function selectNode(n) {
+  gsel = n; const d = $("detail"); d.replaceChildren(); d.className = "";
+  d.append(el("div", null, n.title)); d.lastChild.style.cssText = "font-weight:600;margin-bottom:2px";
+  d.append(el("div", "muted", `${KLABEL[n.kind] || n.kind} · ${n.cluster} · ${n.degree} links` + (n.status ? " · " + n.status : "")));
+  if (n.summary) { const p = el("p", null, n.summary); p.style.fontSize = "13.5px"; d.append(p); }
+  if (n.tags.length) d.append(el("div", "muted", n.tags.slice(0, 8).map(t => "#" + t).join("  ")));
+  const a = el("a", "link", "Open in Obsidian"); a.href = "obsidian://open?vault=jarvis&file=" + encodeURIComponent(n.id.replace(/\.md$/, "")); a.style.cssText = "display:inline-block;margin:8px 0"; d.append(a);
+  const nbs = [...n.nb].map(id => gby[id]).filter(Boolean).sort((x, y) => y.degree - x.degree).slice(0, 24);
+  if (nbs.length) { d.append(el("div", "muted", "Connected")); nbs.forEach(m => { const c = el("span", "nb", m.title.slice(0, 30)); c.onclick = () => selectNode(m); d.append(c); }); }
+  try { const r = await (await api("/api/brain/note?path=" + encodeURIComponent(n.id))).json(); if (gsel === n && r.text) { const pre = el("pre", "plain", r.text.replace(/^---[\s\S]*?---\s*/, "").slice(0, 900)); pre.style.marginTop = "10px"; d.append(pre); } } catch (e) {}
+}
+function renderHealth(g) {
+  const h = $("health"); h.replaceChildren(); const st = g.stats;
+  [["Notes", st.notes], ["Links", st.links], ["Orphans", st.orphans], ["Unresolved link targets", st.broken_targets], ["Missing frontmatter", st.missing_frontmatter], ["Duplicate names", st.duplicate_names]].forEach(([k, v]) => h.append(el("div", null, `${k}: ${v}`)));
+  const n = el("div", "faint", "Index for Claude: 80-System/INDEX.md"); n.style.marginTop = "6px"; h.append(n);
+}
+$("reindex").onclick = async () => { $("reindex").textContent = "Indexing…"; await post("/api/brain/reindex", {}); $("reindex").textContent = "Re-index brain"; loadBrain(); };
+async function loadReview() {
+  const r = await (await api("/api/review")).json(), box = $("review"); box.replaceChildren();
+  $("rcount").textContent = r.items.length ? `(${r.items.length})` : ""; $("rbadge").textContent = r.items.length || ""; $("rbadge").dataset.n = r.items.length;
+  if (!r.items.length) box.append(el("div", "muted", "Nothing waiting. New Claude chats show up here only when the filter is unsure."));
+  r.items.forEach(it => {
+    const d = el("div", "rv"); d.append(el("h4", null, it.title || "Untitled"));
+    d.append(el("p", null, it.info.summary || "(no summary)"));
+    d.append(el("p", null, `Filter guess: ${it.info.category} (${Math.round((it.info.confidence || 0) * 100)}%). ${it.info.reason || ""} ${it.messages} messages.`));
+    const row = el("div", "rowb"), sel = el("select"); sel.append(new Option("(no project)", ""));
+    r.projects.forEach(p => sel.append(new Option(p, p))); sel.value = it.info.project || "";
+    sel.append(new Option("＋ New note…", "__new__"));
+    const nn = el("input"); nn.placeholder = "Name the new note"; nn.value = (it.title || "").slice(0, 60); nn.hidden = true; nn.style.cssText = "flex:1;min-width:140px";
+    sel.onchange = () => { nn.hidden = sel.value !== "__new__"; if (!nn.hidden) { nn.focus(); nn.select(); } };
+    const add = el("button", "btn primary", "Add to brain"), skip = el("button", "btn", "None"); skip.title = "Keep it out of the brain and out of every category";
+    const go = async action => { add.disabled = skip.disabled = true; const isNew = sel.value === "__new__"; if (isNew && action === "add" && !nn.value.trim()) { nn.focus(); add.disabled = skip.disabled = false; return; }
+      const label = action === "add" ? add : skip, old = label.textContent; label.textContent = "Saving…";
+      try {
+        const res = await api("/api/review/decide", { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(20000),
+          body: JSON.stringify({ uuid: it.uuid, action, project: isNew ? "" : sel.value, new_note: isNew ? nn.value.trim() : "" }) });
+        if (!res.ok) throw new Error((await res.json()).error || res.status);
+        toast(action === "add" ? "Added to brain" : "Kept out of the brain"); await loadReview();
+      } catch (e) { label.textContent = old; add.disabled = skip.disabled = false; toast("Couldn't save: " + (e.name === "TimeoutError" ? "Jarvis didn't answer. Try again." : e.message)); } };
+    add.onclick = () => go("add"); skip.onclick = () => go("none"); row.append(sel, nn, add, skip); d.append(row); box.append(d);
+  });
+}
+let brainStarted = false;
+async function loadBrain() {
+  try { const g = await (await api("/api/brain/graph")).json(); initGraph(g); renderHealth(g); } catch (e) { $("gstats").textContent = "Couldn't load the graph."; }
+  loadReview(); if (!brainStarted) { brainStarted = true; requestAnimationFrame(drawG); }
+}
+
+grow(); refresh();
+try { const t0 = sessionStorage.getItem("tab"); if (t0 && TABS[t0] && t0 !== "home") showTab(t0); } catch (e) {}
+</script>
+</body>
+</html>

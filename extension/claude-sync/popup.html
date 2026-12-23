@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8">
+<style>
+:root{--bg:#000;--surface:#1c1c1e;--line:#2c2c2e;--text:#f5f5f7;--muted:#8e8e93;--accent:#2997ff;--good:#30d158;--bad:#ff453a}
+*{box-sizing:border-box}
+body{width:330px;margin:0;padding:16px;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:15px;font-weight:600;margin:0;letter-spacing:-.01em}
+.pill{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.pill.ok .dot{background:var(--good)}.pill.bad .dot{background:var(--bad)}
+.pill.busy .dot{background:var(--accent);animation:p 1s ease-in-out infinite}
+@keyframes p{50%{opacity:.25}}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.tile{background:var(--surface);border-radius:12px;padding:10px 6px;text-align:center}
+.tile b{display:block;font-size:20px;font-weight:600;letter-spacing:-.02em}
+.tile span{font-size:11px;color:var(--muted)}
+#msg{background:var(--surface);border-radius:12px;padding:10px 12px;margin-bottom:12px;color:var(--muted);font-size:12px;white-space:pre-wrap}
+#msg.bad{color:var(--bad)}
+#now{width:100%;border:0;border-radius:980px;padding:10px;font:600 14px -apple-system,"Segoe UI",system-ui,sans-serif;background:var(--accent);color:#fff;cursor:pointer}
+#now:disabled{opacity:.5;cursor:default}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--muted);font-size:12px;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"›";transition:transform .15s}details[open] summary::after{transform:rotate(90deg)}
+label{display:block;margin:10px 0 4px;color:var(--muted);font-size:11px}
+input{width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;outline:0}
+input:focus{border-color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pgo,#save{margin-top:12px;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:980px;padding:8px;font:inherit;cursor:pointer}
+#save:hover{border-color:var(--muted)}
+.foot{margin-top:12px;font-size:11px;color:var(--muted);text-align:center}
+</style>
+<header><h1>Jarvis Sync</h1><div class="pill" id="pill"><i class="dot"></i><span id="pt">Not synced yet</span></div></header>
+<div id="stats" hidden>
+  <div class="tile"><b id="n">0</b><span>new</span></div>
+  <div class="tile"><b id="u">0</b><span>updated</span></div>
+  <div class="tile"><b id="s">0</b><span>already known</span></div>
+</div>
+<div id="msg">Save your token below, then open claude.ai.</div>
+<button id="now">Sync now</button>
+<details id="imp">
+  <summary>Import a Claude project</summary>
+  <label>Claude project name</label><input id="pname" placeholder="Project name on claude.ai">
+  <label>Put the chats in this Jarvis project</label><input id="ptarget" placeholder="My project">
+  <button id="pgo">Import all its chats</button>
+</details>
+<details id="set">
+  <summary>Settings</summary>
+  <label>Jarvis token (from .jarvis\token)</label><input id="token" type="password" autocomplete="off" placeholder="Paste token">
+  <div class="row"><div><label>Port</label><input id="port" type="number" value="8765"></div><div><label>First sync: days back</label><input id="days" type="number" value="30"></div></div>
+  <button id="save">Save</button>
+</details>
+<div class="foot">School and personal chats are dropped. Unsure ones wait on the Brain page.</div>
+<script src="popup.js"></script>
