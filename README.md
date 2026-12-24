@@ -7,10 +7,10 @@ Runs on your PC, with no hosted backend. Built for Windows; the scripts and dash
 ## What it does
 
 - **Task queue and dispatcher.** One line per task in `projects/<slug>/tasks.md`. Each goes to Claude Code, Codex or a plain script.
-- **Worktree isolation.** Tasks inside a git repo run on their own `jarvis/T-###` branch. The dispatcher never merges or pushes.
+- **Worktree isolation.** Tasks inside a git repo run on their own `jarvis/T-###` branch. Finished branches are pushed if the repo has an `origin` remote. The dispatcher never merges and never pushes `main`.
 - **Dashboard.** Projects, live jobs, worktrees, reports, and an Ask box backed by Claude Code.
 - **Cheap-first routing.** Simple questions are answered locally or by a small model before a full agent run is used.
-- **Cost board.** Jarvis runs plus every interactive Claude Code terminal on the PC, by project, agent and day. Terminal costs are estimates at API prices.
+- **Cost board.** Jarvis runs plus every interactive Claude Code terminal on the PC, by project, agent and day. Terminal and Codex costs are estimates at API prices.
 - **Notes graph.** Indexes a Markdown/Obsidian vault and gives agents the relevant notes.
 - **Autopilot (optional).** Works through the queue unattended, with retries, a daily spend cap and phone alerts.
 - **Skills and hooks.** Plain wording triggers skills such as `queue-task`, `plan-today` and `design-review`.

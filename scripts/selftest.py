@@ -37,10 +37,22 @@ if name == "claude" and "DIENOCOST" in data:      # killed before reporting a co
     (d / (sid + ".jsonl")).write_text(json.dumps({"type": "assistant", "entrypoint": "sdk-cli", "sessionId": sid, "cwd": os.getcwd(),
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "message": {"id": "m-" + sid, "model": "claude-opus-5-6", "usage": {"output_tokens": 1000}}}) + "\n")
     sys.exit(1)
+if "COMMITME" in data:
+    import subprocess
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "work"])
 if name == "claude":
     print(json.dumps({"type": "result", "session_id": "sess-123", "total_cost_usd": 0.01, "usage": {"input_tokens": 10, "output_tokens": 5}, "result": f"fake claude OK lines={data.count(chr(10))+1} first={data.splitlines()[0][:40] if data else ''} unicode={'ünï' in data}"}))
 else:
-    print("NEEDS-ME: fake codex has a question" if "NEEDSME" in data else "fake codex finished")
+    tid = "0199aaaa-codex-thread"
+    d = pathlib.Path(os.environ["CODEX_HOME"], "sessions", "2026", "12", "23"); d.mkdir(parents=True, exist_ok=True)
+    def req(i, c, o, total): return {"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": total},
+        "last_token_usage": {"input_tokens": i, "cached_input_tokens": c, "output_tokens": o}}}}
+    rows = [{"type": "turn_context", "payload": {"model": "gpt-6.2-sol"}}, req(100000, 50000, 10000, 1), req(100000, 50000, 10000, 1), req(300000, 0, 0, 2)]
+    (d / f"rollout-x-{tid}.jsonl").write_text("\n".join(map(json.dumps, rows)))
+    assert "--json" in sys.argv
+    print(json.dumps({"type": "thread.started", "thread_id": tid}))
+    print(json.dumps({"type": "item.completed", "item": {"type": "agent_message", "text": "NEEDS-ME: fake codex has a question" if "NEEDSME" in data else "fake codex finished"}}))
+    print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1, "output_tokens": 1}}))
 '''
 
 
@@ -94,6 +106,7 @@ def main():
         bindir = tmp / "bin"; make_fakes(bindir)
         env = dict(os.environ); env["PATH"] = str(bindir) + os.pathsep + env.get("PATH", "")
         env["PYTHONIOENCODING"] = "utf-8"; env["JARVIS_NO_LAUNCH"] = "1"
+        env["CODEX_HOME"] = str(tmp / "codex-home")
         env["CLAUDE_CONFIG_DIR"] = str(tmp / "claude-config")
         sd = tmp / "claude-config/projects/term"; sd.mkdir(parents=True)
         (sd / "term-1.jsonl").write_text("".join(json.dumps({"type": "assistant", "entrypoint": ep, "sessionId": "term-1", "cwd": str(tmp),
@@ -166,11 +179,15 @@ def main():
         (repo / "a.txt").write_text("a", encoding="utf-8")
         subprocess.run(["git", "add", "."], cwd=repo, check=True)
         subprocess.run(gitc + ["commit", "-qm", "init"], cwd=repo, check=True)
-        tf.write_text("# Tasks\n\n- [ ] T-020 | agent:claude | type:code | dir:repo | Worktree task\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", "--bare", str(tmp / "origin.git")], check=True)
+        subprocess.run(["git", "remote", "add", "origin", str(tmp / "origin.git")], cwd=repo, check=True)
+        tf.write_text("# Tasks\n\n- [ ] T-020 | agent:claude | type:code | dir:repo | Worktree task COMMITME\n", encoding="utf-8")
         r = run([PY, "scripts/dispatch.py", "--project", "demo"], vault, env)
         wt = vault / "projects/demo/repo.worktrees/T-020"
         br = subprocess.run(["git", "branch", "--show-current"], cwd=wt, capture_output=True, text=True).stdout.strip() if wt.is_dir() else ""
         check("worktree: task ran in own worktree on jarvis/T-020", br == "jarvis/T-020", r.stdout + r.stderr)
+        heads = subprocess.run(["git", "branch", "--format=%(refname:short)"], cwd=tmp / "origin.git", capture_output=True, text=True).stdout.split()
+        check("push: finished task branch is pushed, main is not", heads == ["jarvis/T-020"], str(heads) + r.stdout + r.stderr)
         check("worktree: main checkout untouched",
               subprocess.run(["git", "branch", "--show-current"], cwd=repo, capture_output=True, text=True).stdout.strip() == "main")
         try:
@@ -202,6 +219,9 @@ def main():
         gset(False, "")
         tf.write_text("# Tasks\n\n", encoding="utf-8")
         ul = [json.loads(x) for x in (vault / ".jarvis/usage.jsonl").read_text(encoding="utf-8").splitlines()]
+        cx = [u for u in ul if u["agent"] == "codex"]
+        check("usage log: Codex runs get model and cost (cached, long prompt, no double count)",
+              bool(cx) and all(u.get("cost") == 1.405 and u["model"] == "gpt-6.2-sol" and u["tok_in"] == 400000 for u in cx), str(cx)[:300])
         check("usage log: task runs recorded with cost and time", len([u for u in ul if u["kind"] == "task"]) >= 4 and any(u.get("cost") == 0.01 and "secs" in u for u in ul), str(ul[-2:]))
 
         # 4. background launcher

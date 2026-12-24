@@ -4,7 +4,7 @@
   - Test or run failure -> ONE automatic repair try per attempt (up to 2): the failure is written into the task so the agent diagnoses it and continues.
   - A design decision (NEEDS-ME), too many failures, or the daily spend cap -> stops and alerts you (PC alarm + phone, see wakeup.py).
     The rest of that project's queue is held until you restart the autopilot; other projects keep running.
-  - Keeps the PC awake while it works. Never pushes or deploys (the tasks themselves forbid it).
+  - Keeps the PC awake while it works. Task branches are pushed when a run ends; main is never pushed and nothing is deployed.
 Lanes: one agent task, one CPU script and one GPU script (meta lane:gpu) can run at the same time. Tasks in a project keep file order unless they carry parallel:yes.
 Settings: .jarvis/autopilot.json  {"daily_cap_usd": 40, "max_tries": 4, "max_fixes": 2}.   Pause: create the file .jarvis/autopilot-pause
 Log: .jarvis/chain-followup.log.  Stop it: end pythonw.exe in Task Manager."""

@@ -10,7 +10,7 @@ import argparse, datetime as dt, json, os, re, shutil, subprocess, sys, time, uu
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import worktrees, usage, settings, terminals  # noqa: E402
+import worktrees, usage, settings, terminals, codexcost  # noqa: E402
 
 VAULT = Path(__file__).resolve().parent.parent
 TASK_RE = re.compile(
@@ -138,7 +138,7 @@ Task: {task['title']}
 Detail: {task['detail'] or '(none)'}
 {os.environ.get("JARVIS_NOTE", "")}
 
-{('You are already inside a dedicated git worktree on branch jarvis/' + task['id'] + '. Commit your work here. Do not switch branches, merge, rebase or push, and do not touch the main checkout.') if in_worktree else ("If the working directory is a git repo, do your work on branch jarvis/" + task['id'] + ". Never push, never touch main.")}
+{('You are already inside a dedicated git worktree on branch jarvis/' + task['id'] + '. Commit your work here. You may push this branch; the dispatcher also pushes it when you finish. Never push to main, force-push, switch branches, merge or rebase, and do not touch the main checkout.') if in_worktree else ("If the working directory is a git repo, do your work on branch jarvis/" + task['id'] + ". You may push that branch. Never touch or push main.")}
 Do not write to outputs/ or log.md; the dispatcher saves your final report there.
 End with a short markdown report: what you did, files changed, numbers (with units and sources), open questions.
 If you cannot proceed without a design decision, say so in the first line and start the report with 'NEEDS-ME:'."""
@@ -159,7 +159,7 @@ def build_cmd(agent, model, prompt, workdir: Path):
             pass
         return cmd + ["--permission-mode", "bypassPermissions"]   # unattended runs can't answer prompts
     if agent == "codex":
-        cmd = [exe or "codex", "exec", "--sandbox", "workspace-write", "--cd", str(workdir)]
+        cmd = [exe or "codex", "exec", "--json", "--sandbox", "workspace-write", "--cd", str(workdir)]
         if model:
             cmd += ["-m", model]
         return cmd + ["-"]  # "-" = read the instructions from stdin
@@ -306,6 +306,10 @@ def run_task(task, project: Path, dry: bool):
             except json.JSONDecodeError:
                 pass
             cost = usage.from_claude_json(res.stdout)
+        elif agent == "codex":
+            cx = codexcost.parse(res.stdout)
+            body = cx["text"] or cx["error"] or res.stdout
+            cost = codexcost.cost(cx, model)
         ok = res.returncode == 0 and not body.strip().startswith("NEEDS-ME:")
         if res.returncode != 0:
             body = (body.strip() or "(no output from claude)") + f"\n\nexit code {res.returncode}\n--- stderr ---\n{res.stderr[-2000:] or '(empty)'}"
@@ -316,19 +320,25 @@ def run_task(task, project: Path, dry: bool):
             if not gate_ok:
                 ok = False
                 body = "NEEDS-ME: the test gate failed. The code is on its branch; nothing was merged.\n\n" + body
-    except subprocess.TimeoutExpired:
+    except subprocess.TimeoutExpired as e:
         ok, body = False, f"Timed out after {TIMEOUT_S // 60} min."
+        if agent == "codex":
+            so = e.stdout or ""
+            cost = codexcost.cost(codexcost.parse(so.decode("utf-8", "replace") if isinstance(so, bytes) else so), model)
     except FileNotFoundError as e:
         ok, body = False, f"CLI not found: {e}. Install it and make sure it is on PATH."
     slug = re.sub(r"[^a-z0-9]+", "-", task["title"].lower()).strip("-")[:40]
+    pushed = worktrees.push(wt_key)
+    if pushed:
+        body += "\n\n" + pushed
     out = VAULT / "outputs" / f"{dt.date.today()}-{project.name}-{task['id']}-{slug}.md"
     out.write_text(f"# {task['id']}: {task['title']}\n\nAgent: {agent} {model or ''}\n\n{body}\n", encoding="utf-8")
     with open(project / "log.md", "a", encoding="utf-8") as f:
         f.write(f"\n- {dt.datetime.now():%Y-%m-%d %H:%M} {task['id']} {'done' if ok else 'NEEDS ME'} ({agent}). See outputs/{out.name}\n")
     set_box(tasks_file, task["id"], "x" if ok else "!")
-    if cost.get("cost") is None:
+    if agent == "claude" and cost.get("cost") is None:
         cost = terminals.headless_cost(sessions, t0 - 5) or cost
-    usage.log(kind="task", project=project.name, task=task["id"], title=task["title"][:80], agent=agent, model=model or "-",
+    usage.log(kind="task", project=project.name, task=task["id"], title=task["title"][:80], agent=agent, model=cost.pop("model", None) or model or "-",
               ok=ok, secs=round(time.time() - t0, 1), gate=gate_res, **cost)
     worktrees.finish(wt_key, "done" if ok else "needs-me")
     print(f"[{'done' if ok else 'needs-me'}] {out.name}")

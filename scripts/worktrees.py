@@ -3,7 +3,8 @@
 
 Every dispatched task that runs inside a git repo gets its own worktree on branch jarvis/<task-id>, so parallel tasks never
 collide and your main checkout is never touched. Each one is recorded in .jarvis/worktrees.json, and snapshot() reads live
-git state (commits, changed files, dirty files) for the dashboard. Jarvis never merges, pushes or deletes a worktree.
+git state (commits, changed files, dirty files) for the dashboard. Finished task branches are pushed to origin if the
+repo has one. Jarvis never merges, force-pushes, pushes main or deletes a worktree.
 Stdlib only.
 """
 import json, os, re, subprocess, time
@@ -82,6 +83,23 @@ def finish(key, state):
         reg[key]["state"] = state
         reg[key]["finished"] = int(time.time())
         save(reg)
+
+
+def push(key):
+    """Push a finished task's own branch to origin. Returns a line for the report, or "" if there was nothing to push."""
+    v = load().get(key) if key else None
+    if not v or not v["branch"].startswith("jarvis/"):
+        return ""
+    cwd, ref = VAULT / v["path"], f"refs/heads/{v['branch']}"
+    if git(cwd, "remote", "get-url", "origin") is None or (git(cwd, "rev-list", "--count", f"{v['base']}..{ref}") or "0") == "0":
+        return ""
+    try:
+        r = subprocess.run(["git", "-C", str(cwd), "push", "-u", "origin", f"{ref}:{ref}"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=180, env={**ENV, "GCM_INTERACTIVE": "never"})
+        err = "" if r.returncode == 0 else (r.stderr.strip().splitlines() or ["unknown error"])[-1][:200]
+    except (OSError, subprocess.TimeoutExpired) as e:
+        err = type(e).__name__
+    return f"Push of `{v['branch']}` to origin failed: {err}" if err else f"Pushed `{v['branch']}` to origin."
 
 
 def _commits(cwd, rng, n=12):

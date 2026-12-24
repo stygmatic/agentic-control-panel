@@ -46,6 +46,6 @@ A conversation can trigger several skills (for example a decision plus a new tas
 3. Numbers need units, and a source or a stated assumption. Flag anything you can't verify.
 4. Show calculation steps for any engineering math. Verify results a second way (units check, sanity bound).
 5. Dispatched runs: just end with a markdown report; the dispatcher saves it to `outputs/` and appends to `log.md`. Interactive runs and skills: write the `outputs/` file and a 2-line `log.md` entry yourself.
-6. Commit code on a branch `jarvis/<task-id>`. Never commit to main. Never push.
+6. Commit code on a branch `jarvis/<task-id>`. Push that branch to origin if the repo has a remote. Never commit or push to main, and never force-push.
 7. If a task is ambiguous or needs a design decision, stop, write the question to `outputs/`, and mark the task `[!]`.
 8. Don't buy, send, or publish anything. Draft only.
